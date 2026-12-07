@@ -1,0 +1,64 @@
+{# Лента публичных публикаций с поиском, фильтрами и доступными состояниями. #}
+{% extends "base.html" %}
+{% block content %}
+{# Отдельный заголовок и объявления ошибок дают понятную структуру страницы. #}
+<section aria-labelledby="page-title" class="mb-4">
+<h1 id="page-title" class="display-5 fw-bold">{{ text.home }}</h1>
+<p class="lead text-body-secondary">{{ text.description }}</p>
+</section>
+{% if message %}
+<div class="alert alert-success" role="status">{{ message }}</div>
+{% endif %}
+{% if error %}
+<div class="alert alert-danger" role="alert">{{ error }}</div>
+{% endif %}
+{# GET-поиск сохраняет фильтры в URL и поддерживает клавиатурную навигацию. #}
+<form method="get" action="/{{ locale }}/" class="card card-body mb-4" aria-label="{{ text.search }}">
+<div class="row g-3 align-items-end">
+<div class="col-12 col-md-5">
+<label for="filter-q" class="form-label">{{ text.search }}</label>
+<input class="form-control" type="search" id="filter-q" name="q" value="{{ filters.q }}" maxlength="200" placeholder="{{ text.search_placeholder }}">
+</div>
+<div class="col-12 col-md-3">
+<label for="filter-category" class="form-label">{{ text.category }}</label>
+<select class="form-select" id="filter-category" name="category">
+<option value="">{{ text.all_categories }}</option>
+{% for category in categories %}
+<option value="{{ category.slug }}" {% if filters.category == category.slug %}selected{% endif %}>{{ category['name_' ~ locale] }}</option>
+{% endfor %}
+</select>
+</div>
+<div class="col-12 col-md-2">
+<label for="filter-date" class="form-label">{{ text.date }}</label>
+<input class="form-control" type="date" id="filter-date" name="date" value="{{ filters.date }}">
+</div>
+<div class="col-12 col-md-2">
+<button class="btn btn-primary w-100" type="submit">{{ text.apply }}</button>
+</div>
+</div>
+</form>
+{# Результаты — семантические ссылки с устойчивыми адресами статьи. #}
+<section aria-label="{{ text.home }}">
+{% if items %}
+<div class="row g-4">
+{% for article, translation in items %}
+<article class="col-12 col-md-6 col-lg-4">
+<div class="card article-card h-100 shadow-sm">
+{% if article.image_url and article.image_url.startswith(('https://', 'http://')) %}
+<img src="{{ article.image_url }}" class="card-img-top" alt="{{ translation.title }}" loading="lazy" referrerpolicy="no-referrer">
+{% endif %}
+<div class="card-body d-flex flex-column">
+<p class="small text-body-secondary mb-2">{% if locale == 'ru' %}{{ article.category.name_ru }}{% elif locale == 'en' %}{{ article.category.name_en }}{% else %}{{ article.category.name_de or article.category.name_en }}{% endif %}{% if article.published_at %} · <time datetime="{{ article.published_at.isoformat() }}">{{ article.published_at.strftime('%Y-%m-%d') }}</time>{% endif %}</p>
+<h2 class="h4 card-title"><a class="stretched-link text-decoration-none" href="/{{ locale }}/articles/{{ article.id }}">{{ translation.title }}</a></h2>
+<p class="card-text text-body-secondary">{{ translation.summary }}</p>
+<span class="mt-auto fw-semibold">{{ text.read_more }} <span aria-hidden="true">→</span></span>
+</div>
+</div>
+</article>
+{% endfor %}
+</div>
+{% else %}
+<p class="alert alert-light border" role="status">{{ text.empty }}</p>
+{% endif %}
+</section>
+{% endblock %}

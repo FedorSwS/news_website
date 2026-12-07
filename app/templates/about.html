@@ -1,0 +1,20 @@
+{# Страница организации с локализованными миссией и контактами. #}
+{% extends "base.html" %}
+{% block content %}
+<section aria-labelledby="about-title" class="mx-auto py-3" style="max-width: 850px">
+  <header class="mb-4">
+    <h1 id="about-title" class="display-5 fw-bold">{{ text.about }}</h1>
+    <p class="lead text-body-secondary">{{ text.description }}</p>
+  </header>
+  <p class="fs-5 lh-lg">{{ text.mission }}</p>
+  {# Контактные данные передаются конфигурацией; шаблон не придумывает адрес. #}
+  <section aria-labelledby="contacts-title" class="card card-body mt-4">
+    <h2 id="contacts-title" class="h4">{{ text.contacts }}</h2>
+    <p>{{ text.contact_text }}</p>
+    {% if contact_email is defined and contact_email %}
+    <p class="mb-0"><a href="mailto:{{ contact_email|urlencode }}">{{ contact_email }}</a></p>
+    {% endif %}
+  </section>
+  <p class="mt-4"><a href="/{{ locale }}/">{{ text.back }}</a></p>
+</section>
+{% endblock %}

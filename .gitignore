@@ -1,0 +1,17 @@
+# Окружение и секреты
+.env
+.venv/
+venv/
+__pycache__/
+node_modules/
+
+# Локальная база данных и логи
+*.db
+*.sqlite3
+*.log
+
+# Системные файлы Windows/IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

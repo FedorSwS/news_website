@@ -1,0 +1,37 @@
+{# Полная публикация, социальные метаданные и безопасная структурированная разметка. #}
+{% extends "base.html" %}
+{% block og_type %}article{% endblock %}
+{% block og_image %}
+{% if article.image_url and article.image_url.startswith(('https://', 'http://')) %}
+<meta property="og:image" content="{{ article.image_url }}">
+{% endif %}
+{% endblock %}
+{% block head_extra %}
+{# schema_json заранее JSON-кодирован сервером с безопасным экранированием HTML. #}
+<script type="application/ld+json">{{ schema_json|safe }}</script>
+{% endblock %}
+{% block content %}
+<article itemscope itemtype="https://schema.org/NewsArticle" class="mx-auto" style="max-width: 850px">
+<nav aria-label="{{ text.home }}" class="mb-4"><a href="/{{ locale }}/">{{ text.back }}</a></nav>
+<header class="mb-4">
+<p class="small text-body-secondary mb-2">{% if locale == 'ru' %}{{ article.category.name_ru }}{% elif locale == 'en' %}{{ article.category.name_en }}{% else %}{{ article.category.name_de or article.category.name_en }}{% endif %}{% if article.published_at %} · <time datetime="{{ article.published_at.isoformat() }}" itemprop="datePublished">{{ article.published_at.strftime('%Y-%m-%d') }}</time>{% endif %}</p>
+<h1 class="display-5 fw-bold" itemprop="headline">{{ translation.title }}</h1>
+<p class="lead text-body-secondary" itemprop="description">{{ translation.summary }}</p>
+<p class="text-body-secondary">{{ text.author }}: <span itemprop="author">{{ article.author.name }}</span></p>
+</header>
+{% if article.image_url and article.image_url.startswith(('https://', 'http://')) %}
+<figure class="article-hero mb-4">
+<img src="{{ article.image_url }}" alt="{{ translation.title }}" loading="eager" referrerpolicy="no-referrer" itemprop="image">
+</figure>
+{% endif %}
+<div class="fs-5 lh-lg" itemprop="articleBody">{{ translation.content }}</div>
+<footer class="border-top mt-5 pt-4">
+<h2 class="h5">{{ text.share }}</h2>
+<div class="d-flex flex-wrap gap-2" role="group" aria-label="{{ text.share }}">
+<a class="btn btn-outline-primary" href="https://www.facebook.com/sharer/sharer.php?u={{ share_url }}" target="_blank" rel="noopener noreferrer">Facebook</a>
+<a class="btn btn-outline-primary" href="https://t.me/share/url?url={{ share_url }}&text={{ translation.title|urlencode }}" target="_blank" rel="noopener noreferrer">Telegram</a>
+<a class="btn btn-outline-primary" href="https://www.linkedin.com/sharing/share-offsite/?url={{ share_url }}" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+</div>
+</footer>
+</article>
+{% endblock %}

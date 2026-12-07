@@ -1,0 +1,177 @@
+{# Панель редакционного управления: статьи, переводы, рубрики, пользователи и аудит. #}
+{% extends "base.html" %}
+{% block title %}Управление новостями{% endblock %}
+{% block content %}
+{% set permissions = user.role.permissions %}
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{%- endmacro %}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <p class="text-body-secondary mb-1">Панель управления</p>
+    <h1 class="h2 mb-0">Новости</h1>
+  </div>
+  <span class="badge text-bg-secondary">{{ user.name }} · {{ user.role.name }}</span>
+</div>
+{% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+
+<section class="mb-5" aria-labelledby="articles-heading">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 id="articles-heading" class="h3 mb-0">Статьи</h2>
+    <span class="text-body-secondary">{{ articles|length }}</span>
+  </div>
+  {% if articles %}
+  <div class="row g-3">
+  {% for article in articles %}
+    <div class="col-12">
+      <article class="card shadow-sm">
+        <div class="card-body">
+          <div class="d-flex flex-wrap justify-content-between gap-2 mb-3">
+            <div>
+              <h3 class="h5 mb-1">#{{ article.id }} · {{ article.category.name_ru }}</h3>
+              <p class="text-body-secondary small mb-0">{{ article.author.name }} · {{ article.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
+            </div>
+            <span class="badge {% if article.status == 'published' %}text-bg-success{% elif article.status == 'approved' %}text-bg-primary{% elif article.status == 'review' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ article.status }}</span>
+          </div>
+          <div class="table-responsive mb-3">
+            <table class="table table-sm align-middle mb-0">
+              <caption class="visually-hidden">Переводы статьи {{ article.id }}</caption>
+              <thead><tr><th scope="col">Язык</th><th scope="col">Заголовок</th><th scope="col">Описание</th></tr></thead>
+              <tbody>
+              {% for translation in article.translations %}
+                <tr><th scope="row"><span class="badge text-bg-light">{{ translation.locale|upper }}</span></th><td>{{ translation.title }}</td><td class="text-body-secondary">{{ translation.summary|truncate(160) }}</td></tr>
+              {% else %}
+                <tr><td colspan="3" class="text-body-secondary">Переводов пока нет.</td></tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            {% if 'submit_articles' in permissions and article.author_id == user.id and article.status == 'draft' %}
+            <form method="post" action="/admin/articles/{{ article.id }}/submit">{{ csrf() }}<button class="btn btn-outline-primary btn-sm" type="submit">На проверку</button></form>
+            {% endif %}
+            {% if 'review_articles' in permissions and article.status in ('review', 'approved') %}
+            <form method="post" action="/admin/articles/{{ article.id }}/status" class="d-flex gap-2">
+              {{ csrf() }}
+              <label class="visually-hidden" for="status-{{ article.id }}">Статус статьи</label>
+              <select class="form-select form-select-sm" id="status-{{ article.id }}" name="status" aria-label="Статус статьи">
+                <option value="approved" {% if article.status == 'approved' %}selected{% endif %}>Утвердить</option>
+                <option value="published">Опубликовать</option>
+                <option value="draft">На доработку</option>
+              </select>
+              <button class="btn btn-primary btn-sm" type="submit">Изменить</button>
+            </form>
+            {% endif %}
+          </div>
+          {# Автор правит собственный черновик: поля предзаполнены текущей версией статьи. #}
+          {% if 'edit_own_articles' in permissions and article.author_id == user.id and article.status in ('draft') %}
+          {% set src = namespace(item=None) %}
+          {% for translation in article.translations %}{% if translation.locale == 'ru' %}{% set src.item = translation %}{% endif %}{% endfor %}
+          {% if src.item is none %}{% for translation in article.translations %}{% if src.item is none %}{% set src.item = translation %}{% endif %}{% endfor %}{% endif %}
+          <details class="border rounded p-3 mt-3 bg-body">
+            <summary class="fw-semibold">Редактировать черновик</summary>
+            <form method="post" action="/admin/articles/save" class="row g-3 mt-2">
+              {{ csrf() }}
+              <input type="hidden" name="article_id" value="{{ article.id }}">
+              <div class="col-12 col-lg-6"><label class="form-label" for="edit-title-{{ article.id }}">Заголовок</label><input class="form-control" id="edit-title-{{ article.id }}" name="title" maxlength="250" value="{{ src.item.title if src.item else '' }}" required></div>
+              <div class="col-12 col-lg-3"><label class="form-label" for="edit-source-{{ article.id }}">Исходный язык</label><select class="form-select" id="edit-source-{{ article.id }}" name="source_locale">{% for locale in locales %}<option value="{{ locale }}" {% if src.item and src.item.locale == locale %}selected{% endif %}>{{ locale|upper }}</option>{% endfor %}</select></div>
+              <div class="col-12 col-lg-3"><label class="form-label" for="edit-category-{{ article.id }}">Рубрика</label><select class="form-select" id="edit-category-{{ article.id }}" name="category_id" required>{% for category in categories %}<option value="{{ category.id }}" {% if category.id == article.category_id %}selected{% endif %}>{{ category.name_ru }} ({{ category.slug }})</option>{% endfor %}</select></div>
+              <div class="col-12"><label class="form-label" for="edit-content-{{ article.id }}">Текст</label><textarea class="form-control" id="edit-content-{{ article.id }}" name="content" rows="8" required>{{ src.item.content if src.item else '' }}</textarea></div>
+              <div class="col-12"><label class="form-label" for="edit-image-{{ article.id }}">URL изображения</label><input class="form-control" id="edit-image-{{ article.id }}" name="image_url" type="url" maxlength="2048" value="{{ article.image_url or '' }}" placeholder="https://"></div>
+              <div class="col-12"><button class="btn btn-primary btn-sm" type="submit">Сохранить изменения</button></div>
+            </form>
+          </details>
+          {% endif %}
+        </div>
+      </article>
+    </div>
+    {% if 'edit_translations' in permissions and article.status != 'draft' %}
+    <div class="col-12">
+      <details class="border rounded p-3 bg-body">
+        <summary class="fw-semibold">Перевод статьи #{{ article.id }}</summary>
+        {# Машинный добор пустых колонок из уже заполненной версии статьи. #}
+        <form method="post" action="/admin/articles/{{ article.id }}/auto-translate" class="mt-3">
+          {{ csrf() }}
+          <button class="btn btn-outline-primary btn-sm" type="submit">Автоперевод в пустые колонки</button>
+        </form>
+        <div class="row g-3 mt-1">
+        {% for locale in locales %}
+          {% set current = namespace(item=None) %}
+          {% for translation in article.translations %}{% if translation.locale == locale %}{% set current.item = translation %}{% endif %}{% endfor %}
+          <div class="col-12 col-lg-4">
+            <form method="post" action="/admin/articles/{{ article.id }}/translation" class="border rounded p-3 h-100">
+              {{ csrf() }}
+              <input type="hidden" name="locale" value="{{ locale }}">
+              <h4 class="h6 text-uppercase">{{ locale }}</h4>
+              <label class="form-label" for="title-{{ article.id }}-{{ locale }}">Заголовок</label>
+              <input class="form-control mb-2" id="title-{{ article.id }}-{{ locale }}" name="title" maxlength="250" value="{{ current.item.title if current.item else '' }}" required>
+              <label class="form-label" for="summary-{{ article.id }}-{{ locale }}">Краткое описание</label>
+              <textarea class="form-control mb-2" id="summary-{{ article.id }}-{{ locale }}" name="summary" rows="3" maxlength="5000" required>{{ current.item.summary if current.item else '' }}</textarea>
+              <label class="form-label" for="content-{{ article.id }}-{{ locale }}">Текст</label>
+              <textarea class="form-control mb-2" id="content-{{ article.id }}-{{ locale }}" name="content" rows="5" required>{{ current.item.content if current.item else '' }}</textarea>
+              <label class="form-label" for="meta-{{ article.id }}-{{ locale }}">Meta description</label>
+              <textarea class="form-control mb-3" id="meta-{{ article.id }}-{{ locale }}" name="meta_description" rows="2" maxlength="320" required>{{ current.item.meta_description if current.item else '' }}</textarea>
+              <button class="btn btn-outline-secondary btn-sm" type="submit">Сохранить перевод</button>
+            </form>
+          </div>
+        {% endfor %}
+        </div>
+      </details>
+    </div>
+    {% endif %}
+  {% endfor %}
+  </div>
+  {% else %}<p class="text-body-secondary">Статей пока нет.</p>{% endif %}
+</section>
+
+{% if 'create_articles' in permissions %}
+<section class="mb-5" aria-labelledby="create-heading">
+  <h2 id="create-heading" class="h3 mb-3">Создать статью</h2>
+  <form method="post" action="/admin/articles/save" class="card card-body shadow-sm">
+    {{ csrf() }}
+    <input type="hidden" name="article_id" value="0">
+    <div class="row g-3">
+      <div class="col-12 col-lg-6"><label class="form-label" for="article-title">Заголовок</label><input class="form-control" id="article-title" name="title" maxlength="250" required></div>
+      {# Язык-источник черновика: на него сохраняется первая версия статьи. #}
+      <div class="col-12 col-lg-3"><label class="form-label" for="article-source">Исходный язык</label><select class="form-select" id="article-source" name="source_locale">{% for locale in locales %}<option value="{{ locale }}">{{ locale|upper }}</option>{% endfor %}</select></div>
+      <div class="col-12 col-lg-3"><label class="form-label" for="article-category">Рубрика</label><select class="form-select" id="article-category" name="category_id" required>{% for category in categories %}<option value="{{ category.id }}">{{ category.name_ru }} ({{ category.slug }})</option>{% endfor %}</select></div>
+      <div class="col-12"><label class="form-label" for="article-content">Текст</label><textarea class="form-control" id="article-content" name="content" rows="8" required></textarea></div>
+      <div class="col-12"><label class="form-label" for="article-image">URL изображения</label><input class="form-control" id="article-image" name="image_url" type="url" maxlength="2048" placeholder="https://"></div>
+      <div class="col-12"><button class="btn btn-primary" type="submit">Сохранить черновик</button></div>
+    </div>
+  </form>
+</section>
+{% endif %}
+
+{% if 'manage_categories' in permissions %}
+<section class="mb-5" aria-labelledby="categories-heading">
+  <h2 id="categories-heading" class="h3 mb-3">Рубрики</h2>
+  <div class="row g-3">
+    <div class="col-12 col-lg-5">
+      <form method="post" action="/admin/categories" class="card card-body shadow-sm">
+        {{ csrf() }}
+        <label class="form-label" for="category-slug">Slug</label><input class="form-control mb-2" id="category-slug" name="slug" maxlength="100" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required>
+        <label class="form-label" for="category-ru">Название RU</label><input class="form-control mb-2" id="category-ru" name="name_ru" maxlength="150" required>
+        <label class="form-label" for="category-en">Название EN</label><input class="form-control mb-2" id="category-en" name="name_en" maxlength="150" required>
+        <label class="form-label" for="category-de">Название DE</label><input class="form-control mb-3" id="category-de" name="name_de" maxlength="150">
+        <button class="btn btn-outline-primary" type="submit">Добавить рубрику</button>
+      </form>
+    </div>
+    <div class="col-12 col-lg-7"><div class="table-responsive"><table class="table align-middle"><thead><tr><th>Slug</th><th>Название</th><th>Действия</th></tr></thead><tbody>{% for category in categories %}<tr><th scope="row">{{ category.slug }}</th><td>{{ category.name_ru }}<br><small class="text-body-secondary">{{ category.name_en }}{% if category.name_de %} · {{ category.name_de }}{% endif %}</small></td><td>{% if not category.articles %}<form method="post" action="/admin/categories/{{ category.id }}/delete">{{ csrf() }}<button class="btn btn-outline-danger btn-sm" type="submit">Удалить</button></form>{% else %}<span class="text-body-secondary small">Используется</span>{% endif %}</td></tr>{% else %}<tr><td colspan="3" class="text-body-secondary">Рубрик пока нет.</td></tr>{% endfor %}</tbody></table></div></div>
+  </div>
+</section>
+{% endif %}
+
+{% if 'manage_users' in permissions %}
+<section class="mb-5" aria-labelledby="users-heading">
+  <h2 id="users-heading" class="h3 mb-3">Пользователи</h2>
+  <div class="table-responsive"><table class="table table-striped align-middle"><thead><tr><th>Имя</th><th>Электронная почта</th><th>Роль</th><th>Создан</th></tr></thead><tbody>{% for account in users %}<tr><th scope="row">{{ account.name }}</th><td>{{ account.email }}</td><td>{{ account.role.name }}</td><td>{{ account.created_at.strftime('%d.%m.%Y') }}</td></tr>{% else %}<tr><td colspan="4" class="text-body-secondary">Пользователей пока нет.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+
+{% if 'view_audit' in permissions %}
+<section aria-labelledby="audit-heading">
+  <h2 id="audit-heading" class="h3 mb-3">Журнал действий</h2>
+  <div class="table-responsive"><table class="table table-sm table-striped align-middle"><thead><tr><th>Время</th><th>Пользователь</th><th>Действие</th><th>Объект</th></tr></thead><tbody>{% for log in audit_logs %}<tr><td>{{ log.timestamp.strftime('%d.%m.%Y %H:%M') }}</td><td>{{ log.user.name }}</td><td><code>{{ log.action }}</code></td><td>{{ log.target_type }} #{{ log.target_id }}</td></tr>{% else %}<tr><td colspan="4" class="text-body-secondary">Записей пока нет.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+{% endblock %}

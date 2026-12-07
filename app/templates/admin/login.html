@@ -1,0 +1,17 @@
+{# Вход в редакционную панель с защитой CSRF. #}
+{% extends "base.html" %}
+{% block title %}Вход — управление новостями{% endblock %}
+{% block content %}
+<section class="row justify-content-center">
+<div class="col-12 col-sm-9 col-md-6 col-lg-4">
+<h1 class="h3 mb-4">Вход в панель</h1>
+{% if request.query_params.get('error') %}<div class="alert alert-danger" role="alert">Неверный адрес электронной почты или пароль.</div>{% endif %}
+<form method="post" action="/admin/login" class="card card-body shadow-sm">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="mb-3"><label class="form-label" for="email">Электронная почта</label><input class="form-control" id="email" name="email" type="email" maxlength="254" autocomplete="username" required></div>
+<div class="mb-3"><label class="form-label" for="password">Пароль</label><input class="form-control" id="password" name="password" type="password" maxlength="128" autocomplete="current-password" required></div>
+<button class="btn btn-primary" type="submit">Войти</button>
+</form>
+</div>
+</section>
+{% endblock %}
